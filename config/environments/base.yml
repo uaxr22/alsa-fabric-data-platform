@@ -1,0 +1,23 @@
+platform:
+  name: alsa-data-platform
+  owner: data-platform-team@alsa.example.gov.uk   # fictitious
+fabric:
+  capacity_sku: F64
+  lakehouses: {bronze: lh_bronze, silver: lh_silver, gold: lh_gold, ops: lh_ops}
+  warehouse: wh_reporting
+key_vault:
+  uri_secret_names:
+    dataverse_client_id: dataverse-spn-client-id
+    dataverse_client_secret: dataverse-spn-secret
+    dataverse_env_url: dataverse-env-url
+    eventhub_connection: eh-asset-movements-listen
+dataverse:
+  api_version: "9.2"
+  page_size: 5000
+dq:
+  quarantine_threshold_pct: 5.0       # >5% of a batch quarantined => pipeline fails (systemic issue)
+reconciliation:
+  count_tolerance_pct: 0.0
+  measure_tolerance_abs: 0.01
+alerts:
+  teams_webhook_secret: teams-dataops-webhook

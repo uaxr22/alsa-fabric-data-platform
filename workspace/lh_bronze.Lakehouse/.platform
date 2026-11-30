@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "lh_bronze",
+    "description": "Raw append-only landing (Dataverse change feeds, events, Link-to-Fabric shortcuts)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "82d71711-0239-5c2a-9c75-391e412e30af"
+  }
+}

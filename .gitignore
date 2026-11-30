@@ -1,0 +1,16 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+test-results.xml
+dist/
+build/
+.local_lakehouse/
+spark-warehouse/
+metastore_db/
+derby.log
+.env
+*.local.yml
+workspace/env_alsa_spark.Environment/Libraries/CustomLibraries/

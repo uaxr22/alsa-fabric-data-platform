@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "lh_silver",
+    "description": "Conformed, validated, current-state entities + quarantine tables"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "1c9e9665-b4ea-53c6-a5c1-7d0fe9af8135"
+  }
+}

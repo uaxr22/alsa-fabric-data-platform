@@ -1,0 +1,9 @@
+fabric:
+  workspace: ALSA-DataPlatform-DEV
+  capacity_sku: F8
+key_vault:
+  uri: https://kv-alsa-data-dev.vault.azure.net/
+dataverse:
+  page_size: 500
+dq:
+  quarantine_threshold_pct: 25.0   # dev data is deliberately messy

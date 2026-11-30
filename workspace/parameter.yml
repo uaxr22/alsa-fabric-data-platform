@@ -1,0 +1,23 @@
+# fabric-cicd parameterisation: values swapped per target environment at deploy time.
+find_replace:
+  # Workspace id placeholder used in notebook metadata and pipeline activities
+  - find_value: "00000000-0000-0000-0000-000000000000"
+    replace_value:
+      DEV: "$workspace.id"
+      TEST: "$workspace.id"
+      PROD: "$workspace.id"
+  # Default lakehouse ids (resolved dynamically from the target workspace)
+  - find_value: "11111111-1111-1111-1111-111111111111"
+    replace_value: {DEV: "$items.Lakehouse.lh_bronze.id", TEST: "$items.Lakehouse.lh_bronze.id", PROD: "$items.Lakehouse.lh_bronze.id"}
+  - find_value: "33333333-3333-3333-3333-333333333333"
+    replace_value: {DEV: "$items.Lakehouse.lh_silver.id", TEST: "$items.Lakehouse.lh_silver.id", PROD: "$items.Lakehouse.lh_silver.id"}
+  - find_value: "44444444-4444-4444-4444-444444444444"
+    replace_value: {DEV: "$items.Lakehouse.lh_gold.id", TEST: "$items.Lakehouse.lh_gold.id", PROD: "$items.Lakehouse.lh_gold.id"}
+  - find_value: "55555555-5555-5555-5555-555555555555"
+    replace_value: {DEV: "$items.Lakehouse.lh_ops.id", TEST: "$items.Lakehouse.lh_ops.id", PROD: "$items.Lakehouse.lh_ops.id"}
+  - find_value: "22222222-2222-2222-2222-222222222222"
+    replace_value: {DEV: "$items.Environment.env_alsa_spark.id", TEST: "$items.Environment.env_alsa_spark.id", PROD: "$items.Environment.env_alsa_spark.id"}
+  # Environment parameter default inside notebooks
+  - find_value: 'env = "dev"'
+    replace_value: {DEV: 'env = "dev"', TEST: 'env = "test"', PROD: 'env = "prod"'}
+    item_type: Notebook

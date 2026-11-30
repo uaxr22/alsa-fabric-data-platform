@@ -1,0 +1,71 @@
+# CI - runs on every pull request into main. Branch policy requires this to pass + 1 reviewer.
+trigger: none
+pr:
+  branches: { include: [main] }
+  paths: { exclude: ["docs/*", "*.md"] }
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  PYTHON_VERSION: "3.11"
+  ALSA_FORCE_LOCAL: "1"
+
+stages:
+  - stage: Validate
+    jobs:
+      - job: lint
+        displayName: Lint Python, SQL and config
+        steps:
+          - task: UsePythonVersion@0
+            inputs: { versionSpec: $(PYTHON_VERSION) }
+          - script: pip install -e ".[dev]"
+            displayName: Install
+          - script: ruff check src tests scripts workspace
+            displayName: ruff
+          - script: sqlfluff lint sql/warehouse --dialect tsql
+            displayName: sqlfluff (T-SQL)
+          - script: python scripts/validate_workspace.py workspace
+            displayName: Validate Fabric item definitions (.platform, logicalIds, parameter.yml)
+          - script: |
+              git diff --name-only origin/main... | grep -E '\.(json|yml|py)$' | xargs -r grep -nE \
+                '(client_secret|password|AccountKey|SharedAccessKey)\s*[:=]\s*["'"'"'][^"'"'"'$]' && \
+                { echo "##vso[task.logissue type=error]Possible secret committed"; exit 1; } || true
+            displayName: Secret scan (belt and braces; GitHub Advanced Security for ADO also enabled)
+
+      - job: test
+        displayName: Unit + integration tests (local Spark)
+        steps:
+          - task: UsePythonVersion@0
+            inputs: { versionSpec: $(PYTHON_VERSION) }
+          - task: JavaToolInstaller@0
+            inputs: { versionSpec: "17", jdkArchitectureOption: x64, jdkSourceOption: PreInstalled }
+          - script: pip install -e ".[dev,spark]"
+            displayName: Install
+          - script: >
+              pytest --junitxml=test-results.xml --cov --cov-report=xml --cov-fail-under=80
+            displayName: pytest
+          - task: PublishTestResults@2
+            condition: always()
+            inputs: { testResultsFiles: test-results.xml, testRunTitle: alsa_platform }
+          - task: PublishCodeCoverageResults@2
+            condition: always()
+            inputs: { summaryFileLocation: coverage.xml }
+
+  - stage: Build
+    dependsOn: Validate
+    jobs:
+      - job: wheel
+        steps:
+          - task: UsePythonVersion@0
+            inputs: { versionSpec: $(PYTHON_VERSION) }
+          - script: |
+              pip install build
+              python -m build --wheel --outdir dist
+            displayName: Build alsa_platform wheel
+          - publish: dist
+            artifact: wheel
+          - publish: workspace
+            artifact: fabric_items
+          - publish: sql
+            artifact: sql

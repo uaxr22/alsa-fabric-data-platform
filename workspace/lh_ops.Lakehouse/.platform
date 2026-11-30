@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "lh_ops",
+    "description": "Watermarks, run log, DQ results, reconciliation log"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "694fc260-05f5-5281-bca1-e558230efb1c"
+  }
+}

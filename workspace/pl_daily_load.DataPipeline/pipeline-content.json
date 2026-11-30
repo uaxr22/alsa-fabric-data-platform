@@ -1,0 +1,215 @@
+{
+  "properties": {
+    "description": "ALSA daily medallion load: Dataverse -> bronze -> silver -> gold -> reconcile -> Direct Lake refresh",
+    "activities": [
+      {
+        "name": "Bronze_Dataverse",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "8dbba190-c863-5875-a150-aaf745f61f07",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            },
+            "env": {
+              "value": "@pipeline().libraryVariables.env",
+              "type": "string"
+            },
+            "entities": {
+              "value": "account,equipment,incident",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver_Conform",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Bronze_Dataverse",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "ec6b2831-d969-5e6e-822b-ca8717031e4f",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            },
+            "env": {
+              "value": "@pipeline().libraryVariables.env",
+              "type": "string"
+            },
+            "entities": {
+              "value": "account,equipment,incident",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Gold_Model",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Silver_Conform",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "babc2508-3494-5c39-a6b9-2334428a236f",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            },
+            "env": {
+              "value": "@pipeline().libraryVariables.env",
+              "type": "string"
+            },
+            "as_of": {
+              "value": "@formatDateTime(pipeline().TriggerTime,'yyyy-MM-dd HH:mm:ss')",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Reconcile_And_Alert",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Gold_Model",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "4d1cdea9-d64a-5abe-a445-d150abdedb8c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            },
+            "env": {
+              "value": "@pipeline().libraryVariables.env",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Refresh_Semantic_Model",
+        "type": "PBISemanticModelRefresh",
+        "dependsOn": [
+          {
+            "activity": "Reconcile_And_Alert",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 300
+        },
+        "typeProperties": {
+          "method": "post",
+          "waitOnCompletion": true,
+          "commitMode": "Transactional",
+          "datasetId": "bbbbbbbb-0000-0000-0000-000000000001",
+          "groupId": "00000000-0000-0000-0000-000000000000"
+        }
+      },
+      {
+        "name": "Notify_Failure",
+        "type": "Office365Outlook",
+        "dependsOn": [
+          {
+            "activity": "Bronze_Dataverse",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          },
+          {
+            "activity": "Silver_Conform",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          },
+          {
+            "activity": "Gold_Model",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          },
+          {
+            "activity": "Reconcile_And_Alert",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "inputs": {
+            "method": "post",
+            "path": "/v2/Mail",
+            "body": {
+              "To": "data-platform-oncall@alsa.example.gov.uk",
+              "Subject": "@concat('ALSA pl_daily_load FAILED - ', pipeline().RunId)",
+              "Body": "@concat('<p>Run ', pipeline().RunId, ' failed. See Monitoring hub and lh_ops.pipeline_run_log. Runbook: docs/07-runbook.md</p>')",
+              "Importance": "High"
+            }
+          }
+        }
+      }
+    ],
+    "annotations": [
+      "alsa",
+      "daily",
+      "medallion"
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+parameters:
+  - name: stageName
+    type: string
+  - name: environment
+    type: string
+  - name: workspaceIdVar
+    type: string
+  - name: runSmoke
+    type: boolean
+    default: false
+  - name: dependsOn
+    type: string
+    default: ""
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    ${{ if ne(parameters.dependsOn, '') }}:
+      dependsOn: ${{ parameters.dependsOn }}
+    jobs:
+      - deployment: deploy
+        displayName: Deploy to ${{ parameters.stageName }}
+        environment: ${{ parameters.environment }}     # approvals & checks configured on the environment
+        pool: { vmImage: ubuntu-latest }
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: ci
+                - task: UsePythonVersion@0
+                  inputs: { versionSpec: "3.11" }
+                - script: pip install "fabric-cicd>=0.1.20" azure-identity requests
+                  displayName: Install deployment tooling
+
+                # Service principal via workload identity federation - no stored secret.
+                - task: AzureCLI@2
+                  displayName: Publish Fabric items + wheel (${{ parameters.stageName }})
+                  inputs:
+                    azureSubscription: sc-alsa-fabric-${{ lower(parameters.stageName) }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      python $(Build.SourcesDirectory)/scripts/deploy_fabric.py \
+                        --workspace-id "$(${{ parameters.workspaceIdVar }})" \
+                        --environment ${{ parameters.stageName }} \
+                        --items-dir "$(Pipeline.Workspace)/ci/fabric_items" \
+                        --wheel-dir "$(Pipeline.Workspace)/ci/wheel"
+
+                - task: AzureCLI@2
+                  displayName: Apply warehouse SQL (idempotent CREATE OR ALTER)
+                  inputs:
+                    azureSubscription: sc-alsa-fabric-${{ lower(parameters.stageName) }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      for f in $(Pipeline.Workspace)/ci/sql/warehouse/0[2-4]_*.sql; do
+                        sqlcmd -S "$(WH_SQL_ENDPOINT_${{ parameters.stageName }})" -d wh_reporting \
+                               --authentication-method ActiveDirectoryAzCli -b -i "$f"
+                      done
+
+                - ${{ if eq(parameters.runSmoke, true) }}:
+                    - task: AzureCLI@2
+                      displayName: Smoke test - run pl_daily_load and assert success
+                      inputs:
+                        azureSubscription: sc-alsa-fabric-${{ lower(parameters.stageName) }}
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        inlineScript: |
+                          python $(Build.SourcesDirectory)/scripts/run_fabric_job.py \
+                            --workspace-id "$(${{ parameters.workspaceIdVar }})" \
+                            --item-name pl_daily_load --item-type DataPipeline --timeout-min 60

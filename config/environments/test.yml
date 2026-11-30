@@ -1,0 +1,5 @@
+fabric:
+  workspace: ALSA-DataPlatform-TEST
+  capacity_sku: F16
+key_vault:
+  uri: https://kv-alsa-data-test.vault.azure.net/

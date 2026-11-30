@@ -1,0 +1,7 @@
+[sqlfluff]
+dialect = tsql
+max_line_length = 130
+exclude_rules = LT05, AM04, ST06, RF04, CP02
+
+[sqlfluff:indentation]
+tab_space_size = 4

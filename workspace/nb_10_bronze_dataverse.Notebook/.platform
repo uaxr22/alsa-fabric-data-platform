@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_10_bronze_dataverse",
+    "description": "Incremental Dataverse extract via change tracking -> lh_bronze"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "8dbba190-c863-5875-a150-aaf745f61f07"
+  }
+}

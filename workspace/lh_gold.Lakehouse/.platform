@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "lh_gold",
+    "description": "Star schema and data products (Direct Lake source)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "9c38c034-5f3c-5daa-913b-e7d03eaff053"
+  }
+}

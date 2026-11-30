@@ -1,0 +1,6 @@
+dependencies:
+  - pip:
+      - msal==1.31.0
+      - pyyaml==6.0.2
+# The alsa_platform wheel is uploaded to Libraries/CustomLibraries by the CD pipeline
+# (scripts/deploy_fabric.py) so notebooks always run the exact build that passed CI.

@@ -1,0 +1,18 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks: [{ id: ruff, args: [--fix] }]
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 3.2.0
+    hooks: [{ id: sqlfluff-lint, args: [--dialect, tsql], files: ^sql/ }]
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks: [{ id: detect-secrets }]
+  - repo: local
+    hooks:
+      - id: validate-fabric-items
+        name: validate Fabric item definitions
+        entry: python scripts/validate_workspace.py workspace
+        language: system
+        pass_filenames: false
+        files: ^workspace/

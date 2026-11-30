@@ -1,0 +1,24 @@
+# CD - main branch -> DEV (auto) -> TEST (auto + smoke test) -> PROD (manual approval on the
+# 'alsa-prod' Azure DevOps environment, change ticket reference required, deploy window checks).
+trigger:
+  branches: { include: [main] }
+  paths: { exclude: ["docs/*", "*.md"] }
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: ci
+      source: alsa-data-platform-ci
+
+variables:
+  - group: alsa-fabric-common          # tenant id, service connection name (no secrets in YAML)
+
+stages:
+  - template: templates/deploy-stage.yml
+    parameters: { stageName: DEV,  environment: alsa-dev,  workspaceIdVar: FABRIC_WS_DEV,  runSmoke: false }
+
+  - template: templates/deploy-stage.yml
+    parameters: { stageName: TEST, environment: alsa-test, workspaceIdVar: FABRIC_WS_TEST, runSmoke: true, dependsOn: DEV }
+
+  - template: templates/deploy-stage.yml
+    parameters: { stageName: PROD, environment: alsa-prod, workspaceIdVar: FABRIC_WS_PROD, runSmoke: false, dependsOn: TEST }

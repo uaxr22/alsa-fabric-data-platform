@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Environment",
+    "displayName": "env_alsa_spark",
+    "description": "Pinned Spark runtime + alsa_platform wheel"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "bf1df54c-8980-5e98-aa19-1a48e339368f"
+  }
+}

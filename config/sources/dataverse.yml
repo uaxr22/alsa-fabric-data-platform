@@ -1,0 +1,88 @@
+# Metadata-driven ingestion for Dynamics 365 Customer Service / Dataverse (ALSA - fictitious).
+# Adding a column or table = config change + PR review. No pipeline code changes.
+#
+# ingestion_mode:
+#   fabric_link    -> Dataverse "Link to Microsoft Fabric" shortcut (high volume, ~15 min latency)
+#   web_api_delta  -> Web API change tracking via alsa_platform.ingestion.dataverse_client
+source_system: d365-customer-service
+environment_url_secret: dataverse-env-url
+
+entities:
+  account:
+    entity_set: accounts
+    ingestion_mode: web_api_delta
+    keys: [accountid]
+    order_by: versionnumber
+    silver_table: unit
+    select: [accountid, name, accountnumber, alsa_region, alsa_unittype, _parentaccountid_value,
+             statecode, createdon, modifiedon]
+    column_map:
+      accountid: unit_id
+      name: unit_name
+      accountnumber: unit_code
+      alsa_region: region
+      alsa_unittype: unit_type
+      _parentaccountid_value: parent_unit_id
+      statecode: state
+      createdon: created_on
+      modifiedon: modified_on
+    types: {statecode: int, alsa_region: int, alsa_unittype: int, createdon: timestamp, modifiedon: timestamp}
+    option_sets:
+      alsa_region: {1: North, 2: Midlands, 3: South West, 4: South East, 5: Scotland, 6: Wales, 7: Northern Ireland}
+      alsa_unittype: {100: Depot, 200: Regional Hub, 300: Field Unit, 400: Headquarters}
+      statecode: {0: Active, 1: Inactive}
+    scd2:
+      tracked: [unit_name, region_label, unit_type_label, parent_unit_id, state_label]
+
+  equipment:
+    entity_set: alsa_equipments
+    ingestion_mode: web_api_delta
+    keys: [alsa_equipmentid]
+    order_by: versionnumber
+    silver_table: equipment
+    select: [alsa_equipmentid, alsa_assettag, alsa_name, alsa_category, alsa_homedepot,
+             alsa_commissioneddate, alsa_replacementvaluegbp, statecode, modifiedon]
+    column_map:
+      alsa_equipmentid: equipment_id
+      alsa_assettag: asset_tag
+      alsa_name: equipment_name
+      alsa_category: category
+      alsa_homedepot: home_depot
+      alsa_commissioneddate: commissioned_on
+      alsa_replacementvaluegbp: replacement_value_gbp
+      statecode: state
+      modifiedon: modified_on
+    types: {alsa_category: int, alsa_commissioneddate: date, alsa_replacementvaluegbp: decimal,
+            statecode: int, modifiedon: timestamp}
+    option_sets:
+      alsa_category: {1: Vehicle, 2: Communications, 3: Power Generation, 4: Medical, 5: Shelter, 6: Tooling}
+      statecode: {0: Active, 1: Inactive}
+
+  incident:
+    entity_set: incidents
+    ingestion_mode: fabric_link   # >2M rows: shortcut via Link to Fabric in prod; Web API in dev/test
+    keys: [incidentid]
+    order_by: versionnumber
+    silver_table: support_case
+    select: [incidentid, ticketnumber, title, _customerid_value, _alsa_equipmentid_value, prioritycode,
+             casetypecode, statecode, createdon, modifiedon, alsa_resolvedon, alsa_slatargethours, alsa_costgbp]
+    column_map:
+      incidentid: case_id
+      ticketnumber: case_number
+      title: case_title
+      _customerid_value: unit_id
+      _alsa_equipmentid_value: equipment_id
+      prioritycode: priority
+      casetypecode: case_type
+      statecode: status
+      createdon: created_on
+      modifiedon: modified_on
+      alsa_resolvedon: resolved_on
+      alsa_slatargethours: sla_target_hours
+      alsa_costgbp: cost_gbp
+    types: {prioritycode: int, casetypecode: int, statecode: int, createdon: timestamp, modifiedon: timestamp,
+            alsa_resolvedon: timestamp, alsa_slatargethours: int, alsa_costgbp: decimal}
+    option_sets:
+      prioritycode: {1: High, 2: Normal, 3: Low}
+      casetypecode: {1: Question, 2: Fault, 3: Request}
+      statecode: {0: Active, 1: Resolved, 2: Cancelled}

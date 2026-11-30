@@ -1,0 +1,7 @@
+fabric:
+  workspace: ALSA-DataPlatform-PROD
+  capacity_sku: F64
+key_vault:
+  uri: https://kv-alsa-data-prod.vault.azure.net/
+dq:
+  quarantine_threshold_pct: 2.0

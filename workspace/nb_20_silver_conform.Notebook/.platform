@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_20_silver_conform",
+    "description": "Conform, DQ, CDC merge -> lh_silver"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "ec6b2831-d969-5e6e-822b-ca8717031e4f"
+  }
+}

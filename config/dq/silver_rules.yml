@@ -1,0 +1,31 @@
+# Declarative data-quality rules evaluated by alsa_platform.quality.engine.
+# severity: error -> row quarantined (silver_quarantine.<table>) and not published
+#           warn  -> row published, flagged in _dq_warnings, counted in DQ dashboard
+# Dataset-level rules (freshness, row_count_min) can fail the pipeline when `block: true`.
+tables:
+  unit:
+    rules:
+      - {name: unit_id_not_null,   type: not_null,        column: unit_id,   severity: error}
+      - {name: unit_id_unique,     type: unique,          column: unit_id,   severity: error}
+      - {name: unit_name_present,  type: not_null,        column: unit_name, severity: error}
+      - {name: unit_code_format,   type: regex,           column: unit_code, pattern: '^ALSA-U-[0-9]{4}$', severity: warn}
+      - {name: region_known,       type: not_like,        column: region_label, pattern: 'UNKNOWN%', severity: warn}
+
+  equipment:
+    rules:
+      - {name: equipment_id_not_null, type: not_null, column: equipment_id, severity: error}
+      - {name: asset_tag_unique,      type: unique,   column: asset_tag,    severity: error}
+      - {name: asset_tag_format,      type: regex,    column: asset_tag, pattern: '^AT-[0-9]{6}$', severity: error}
+      - {name: replacement_value_range, type: range,  column: replacement_value_gbp, min: 0, max: 5000000, severity: warn}
+
+  support_case:
+    rules:
+      - {name: case_id_not_null,     type: not_null,  column: case_id,     severity: error}
+      - {name: case_id_unique,       type: unique,    column: case_id,     severity: error}
+      - {name: case_number_format,   type: regex,     column: case_number, pattern: '^CAS-[0-9]{5}-[A-Z0-9]{6}$', severity: warn}
+      - {name: priority_valid,       type: accepted_values, column: priority_label, values: [High, Normal, Low], severity: error}
+      - {name: unit_exists,          type: referential, column: unit_id, ref_table: unit, ref_column: unit_id, severity: warn}
+      - {name: resolved_after_created, type: expression, expr: 'resolved_on IS NULL OR resolved_on >= created_on', severity: error}
+      - {name: cost_non_negative,    type: range,     column: cost_gbp, min: 0, severity: error}
+      - {name: modified_fresh,       type: freshness, column: modified_on, max_age_hours: 26, severity: warn, block: false}
+      - {name: min_volume,           type: row_count_min, min: 1, severity: error, block: true}

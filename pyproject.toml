@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alsa-platform"
+version = "1.4.0"
+description = "ALSA enterprise data platform on Microsoft Fabric: Dataverse/D365 ingestion, medallion transforms, data quality and reconciliation."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary - ALSA (fictitious)" }
+dependencies = [
+  "pyyaml>=6.0",
+  "requests>=2.31",
+]
+
+[project.optional-dependencies]
+spark = ["pyspark==3.5.3"]
+auth = ["msal>=1.28", "azure-identity>=1.16"]
+deploy = ["fabric-cicd>=0.1.20", "azure-identity>=1.16"]
+dev = ["pytest>=8", "pytest-cov>=5", "chispa>=0.10", "ruff>=0.6", "sqlfluff>=3.0", "pre-commit>=3.7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+alsa_platform = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = ["spark: tests that start a local Spark session", "e2e: end-to-end local pipeline run"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.coverage.run]
+source = ["alsa_platform"]
+
+[tool.ruff.lint.per-file-ignores]
+"workspace/**/notebook-content.py" = ["F821", "E501", "I001", "E402"]   # `spark` is injected by the Fabric runtime
+"tests/**" = ["S", "E501"]
+"src/alsa_platform/testing/**" = ["S311", "E501"]
+"scripts/run_local_pipeline.py" = ["E402"]

@@ -1,0 +1,5 @@
+*                         @alsa/data-platform-engineers
+/config/dq/               @alsa/data-platform-engineers @alsa/data-governance
+/sql/warehouse/03_security.sql  @alsa/data-platform-leads @alsa/security-architecture
+/infra/                   @alsa/data-platform-leads @alsa/cloud-platform
+/azure-pipelines/         @alsa/data-platform-leads
