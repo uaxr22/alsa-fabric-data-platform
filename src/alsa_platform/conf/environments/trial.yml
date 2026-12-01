@@ -1,0 +1,16 @@
+# Fabric trial capacity + Dynamics 365 trial environment (no Azure subscription / Key Vault).
+# Secrets are read from a JSON file uploaded to lh_ops Files (see docs/08-run-in-fabric-trial.md);
+# it is never committed and only workspace members can read it.
+fabric:
+  workspace: ALSA-DataPlatform-DEV
+  capacity_sku: FT1
+key_vault:
+  uri: null
+secrets:
+  onelake_file: /lakehouse/default/Files/secrets/dataverse_spn.json   # when lh_ops is the default lakehouse
+  onelake_abfss_path: Files/secrets/dataverse_spn.json
+dataverse:
+  environment_url: https://orgf22fa3a6.crm11.dynamics.com
+  page_size: 500
+dq:
+  quarantine_threshold_pct: 25.0

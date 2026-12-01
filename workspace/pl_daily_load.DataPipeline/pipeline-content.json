@@ -1,6 +1,6 @@
 {
   "properties": {
-    "description": "ALSA daily medallion load: Dataverse -> bronze -> silver -> gold -> reconcile -> Direct Lake refresh",
+    "description": "ALSA daily medallion load: Dataverse -> bronze -> silver -> gold -> reconcile",
     "activities": [
       {
         "name": "Bronze_Dataverse",
@@ -8,7 +8,7 @@
         "dependsOn": [],
         "policy": {
           "timeout": "0.02:00:00",
-          "retry": 2,
+          "retry": 1,
           "retryIntervalInSeconds": 120,
           "secureOutput": false,
           "secureInput": false
@@ -22,12 +22,12 @@
               "type": "string"
             },
             "env": {
-              "value": "@pipeline().libraryVariables.env",
+              "value": "@pipeline().parameters.env",
               "type": "string"
             },
-            "entities": {
-              "value": "account,equipment,incident",
-              "type": "string"
+            "_inlineInstallationEnabled": {
+              "value": "true",
+              "type": "bool"
             }
           }
         }
@@ -45,7 +45,7 @@
         ],
         "policy": {
           "timeout": "0.02:00:00",
-          "retry": 2,
+          "retry": 1,
           "retryIntervalInSeconds": 120,
           "secureOutput": false,
           "secureInput": false
@@ -59,12 +59,12 @@
               "type": "string"
             },
             "env": {
-              "value": "@pipeline().libraryVariables.env",
+              "value": "@pipeline().parameters.env",
               "type": "string"
             },
-            "entities": {
-              "value": "account,equipment,incident",
-              "type": "string"
+            "_inlineInstallationEnabled": {
+              "value": "true",
+              "type": "bool"
             }
           }
         }
@@ -82,7 +82,7 @@
         ],
         "policy": {
           "timeout": "0.02:00:00",
-          "retry": 2,
+          "retry": 1,
           "retryIntervalInSeconds": 120,
           "secureOutput": false,
           "secureInput": false
@@ -96,8 +96,12 @@
               "type": "string"
             },
             "env": {
-              "value": "@pipeline().libraryVariables.env",
+              "value": "@pipeline().parameters.env",
               "type": "string"
+            },
+            "_inlineInstallationEnabled": {
+              "value": "true",
+              "type": "bool"
             },
             "as_of": {
               "value": "@formatDateTime(pipeline().TriggerTime,'yyyy-MM-dd HH:mm:ss')",
@@ -107,7 +111,7 @@
         }
       },
       {
-        "name": "Reconcile_And_Alert",
+        "name": "Reconcile",
         "type": "TridentNotebook",
         "dependsOn": [
           {
@@ -119,7 +123,7 @@
         ],
         "policy": {
           "timeout": "0.02:00:00",
-          "retry": 2,
+          "retry": 1,
           "retryIntervalInSeconds": 120,
           "secureOutput": false,
           "secureInput": false
@@ -133,79 +137,23 @@
               "type": "string"
             },
             "env": {
-              "value": "@pipeline().libraryVariables.env",
+              "value": "@pipeline().parameters.env",
               "type": "string"
-            }
-          }
-        }
-      },
-      {
-        "name": "Refresh_Semantic_Model",
-        "type": "PBISemanticModelRefresh",
-        "dependsOn": [
-          {
-            "activity": "Reconcile_And_Alert",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
-        "policy": {
-          "timeout": "0.01:00:00",
-          "retry": 1,
-          "retryIntervalInSeconds": 300
-        },
-        "typeProperties": {
-          "method": "post",
-          "waitOnCompletion": true,
-          "commitMode": "Transactional",
-          "datasetId": "bbbbbbbb-0000-0000-0000-000000000001",
-          "groupId": "00000000-0000-0000-0000-000000000000"
-        }
-      },
-      {
-        "name": "Notify_Failure",
-        "type": "Office365Outlook",
-        "dependsOn": [
-          {
-            "activity": "Bronze_Dataverse",
-            "dependencyConditions": [
-              "Failed"
-            ]
-          },
-          {
-            "activity": "Silver_Conform",
-            "dependencyConditions": [
-              "Failed"
-            ]
-          },
-          {
-            "activity": "Gold_Model",
-            "dependencyConditions": [
-              "Failed"
-            ]
-          },
-          {
-            "activity": "Reconcile_And_Alert",
-            "dependencyConditions": [
-              "Failed"
-            ]
-          }
-        ],
-        "typeProperties": {
-          "inputs": {
-            "method": "post",
-            "path": "/v2/Mail",
-            "body": {
-              "To": "data-platform-oncall@alsa.example.gov.uk",
-              "Subject": "@concat('ALSA pl_daily_load FAILED - ', pipeline().RunId)",
-              "Body": "@concat('<p>Run ', pipeline().RunId, ' failed. See Monitoring hub and lh_ops.pipeline_run_log. Runbook: docs/07-runbook.md</p>')",
-              "Importance": "High"
+            },
+            "_inlineInstallationEnabled": {
+              "value": "true",
+              "type": "bool"
             }
           }
         }
       }
     ],
+    "parameters": {
+      "env": {
+        "type": "string",
+        "defaultValue": "trial"
+      }
+    },
     "annotations": [
       "alsa",
       "daily",

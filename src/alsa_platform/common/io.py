@@ -22,10 +22,12 @@ class TableStore:
     spark: SparkSession
     root: str | None = None  # local root folder; None => Fabric lakehouse tables
     use_delta: bool = False
+    schema: str | None = "dbo"  # Fabric schema-enabled lakehouses: lakehouse.schema.table
 
     # ------------------------------------------------------------------ naming
     def _identifier(self, layer: str, name: str) -> str:
-        return f"{LAYER_LAKEHOUSE[layer]}.{name}"
+        lakehouse = LAYER_LAKEHOUSE[layer]
+        return f"{lakehouse}.{self.schema}.{name}" if self.schema else f"{lakehouse}.{name}"
 
     def _path(self, layer: str, name: str) -> str:
         assert self.root, "local root not configured"

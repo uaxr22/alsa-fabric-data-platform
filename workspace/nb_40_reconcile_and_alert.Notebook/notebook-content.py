@@ -5,69 +5,67 @@
 # META {
 # META   "kernel_info": {
 # META     "name": "synapse_pyspark"
-# META   },
-# META   "dependencies": {
-# META     "lakehouse": {
-# META       "default_lakehouse": "55555555-5555-5555-5555-555555555555",
-# META       "default_lakehouse_name": "lh_ops",
-# META       "default_lakehouse_workspace_id": "00000000-0000-0000-0000-000000000000"
-# META     },
-# META     "environment": {
-# META       "environmentId": "22222222-2222-2222-2222-222222222222",
-# META       "workspaceId": "00000000-0000-0000-0000-000000000000"
-# META     }
 # META   }
 # META }
 
+# CELL ********************
+
+%%configure -f
+{"defaultLakehouse": {"name": "lh_ops"}}
+
+# CELL ********************
+
+# Installs the exact commit on main (CI-tested). In PROD the wheel is attached via env_alsa_spark instead.
+%pip install -q "alsa-platform @ git+https://github.com/uaxr22/alsa-fabric-data-platform.git@main"
+
 # MARKDOWN ********************
 
-# # Reconciliation and alerting
-# Source (Dataverse count) -> silver (+quarantine) -> gold control totals. Any FAIL posts an
-# adaptive card to the DataOps Teams channel and fails the pipeline so the run is visible in
-# the Monitoring hub. Runbook: docs/07-runbook.md.
+# # Reconciliation
+# Dataverse record count -> silver (+quarantine) -> gold control totals. Any FAIL raises, so the pipeline run
+# is marked failed in the Monitoring hub and the CI/CD smoke test goes red. Runbook: docs/07-runbook.md.
 
 # PARAMETERS CELL ********************
 
-run_id = ""
-env = "dev"
+run_id = ""            # @pipeline().RunId when orchestrated
+env = "trial"
+
+# CELL ********************
+
+import os
+
+import notebookutils
+from alsa_platform.common.audit import RunContext
+from alsa_platform.common.io import TableStore
+from alsa_platform.common.spark import apply_fabric_tuning
+from alsa_platform.config import load_entities, load_environment
+
+os.environ["ALSA_ENV"] = env
+cfg = load_environment(env)
+apply_fabric_tuning(spark)
+store = TableStore(spark)
+
+# CELL ********************
+
+from alsa_platform.common.secrets import resolve_dataverse_credentials
+from alsa_platform.ingestion.dataverse_client import DataverseClient, DataverseConfig, msal_token_provider
+
+creds = resolve_dataverse_credentials(cfg)
+client = DataverseClient(
+    DataverseConfig(creds["environment_url"], page_size=cfg["dataverse"]["page_size"]),
+    msal_token_provider(creds["tenant_id"], creds["client_id"], creds["client_secret"], creds["environment_url"]))
 
 # CELL ********************
 
 import json
-import os
 
-import notebookutils
-import requests
-from alsa_platform.common.audit import RunContext
-from alsa_platform.common.io import TableStore
-from alsa_platform.config import load_environment
-from alsa_platform.ingestion.dataverse_client import DataverseClient, DataverseConfig, msal_token_provider
 from alsa_platform.pipeline import PlatformContext, reconcile_silver_to_gold
 
-os.environ["ALSA_ENV"] = env
-cfg = load_environment(env)
-kv, names = cfg["key_vault"]["uri"], cfg["key_vault"]["uri_secret_names"]
-secret = lambda n: notebookutils.credentials.getSecret(kv, n)  # noqa: E731
-env_url = secret(names["dataverse_env_url"])
-client = DataverseClient(DataverseConfig(env_url), msal_token_provider(
-    notebookutils.runtime.context["tenantId"], secret(names["dataverse_client_id"]),
-    secret(names["dataverse_client_secret"]), env_url))
-
-ctx = PlatformContext(TableStore(spark), RunContext("pl_daily_load", run_id))
+ctx = PlatformContext(store, RunContext("pl_daily_load", run_id))
 results = reconcile_silver_to_gold(ctx, source_active_case_count=client.count("incidents"))
-TableStore(spark).write(ctx.run.to_dataframe(spark), "ops", "pipeline_run_log", mode="append")
-
-# CELL ********************
-
+store.write(ctx.run.to_dataframe(spark), "ops", "pipeline_run_log", mode="append")
+for r in results:
+    print(f"[{r.status}] {r.check}: source={r.source_count} target={r.target_count} measures={r.measures}")
 failed = [r for r in results if r.status != "PASS"]
 if failed:
-    card = {"type": "message", "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
-            "content": {"type": "AdaptiveCard", "version": "1.4", "body": [
-                {"type": "TextBlock", "weight": "Bolder", "text": f"ALSA {env.upper()} reconciliation FAILED"},
-                {"type": "TextBlock", "wrap": True, "text": f"run_id {run_id}"},
-                *[{"type": "TextBlock", "wrap": True,
-                   "text": f"{r.check}: source={r.source_count} target={r.target_count} "
-                           f"missing={r.missing_in_target[:5]}"} for r in failed]]}}]}
-    requests.post(secret(cfg["alerts"]["teams_webhook_secret"]), json=card, timeout=30)
     raise RuntimeError(json.dumps([r.as_row() for r in failed]))
 notebookutils.notebook.exit("reconciled")

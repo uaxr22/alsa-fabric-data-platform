@@ -24,7 +24,7 @@ dev = ["pytest>=8", "pytest-cov>=5", "chispa>=0.10", "ruff>=0.6", "sqlfluff>=3.0
 where = ["src"]
 
 [tool.setuptools.package-data]
-alsa_platform = ["py.typed"]
+alsa_platform = ["py.typed", "conf/*/*.yml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -35,6 +35,8 @@ filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
 [tool.ruff]
 line-length = 125
 target-version = "py310"
+# Fabric notebook sources contain cell magics (%%configure, %pip) that are not valid Python.
+extend-exclude = ["workspace/**/notebook-content.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]

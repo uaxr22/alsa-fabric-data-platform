@@ -10,6 +10,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed Dataverse before running (DEV/trial only)"
+        type: choice
+        options: [none, day1, day2]
+        default: none
+      run_pipeline:
+        description: "Run pl_daily_load in DEV after deploying"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -94,19 +104,13 @@ jobs:
         with: { name: fabric_items, path: workspace, include-hidden-files: true }
 
   # ------------------------------------------------------------------ CD to Fabric
-  deploy:
-    name: Deploy to Fabric ${{ matrix.stage }}
+  # Stages switch on when their workspace variable exists. Auth = OIDC federated credential (no secrets).
+  deploy-dev:
+    name: Deploy to Fabric DEV
     needs: [build, e2e]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.FABRIC_WS_DEV != ''
     runs-on: ubuntu-latest
-    strategy:
-      max-parallel: 1
-      matrix:
-        include:
-          - { stage: DEV,  environment: alsa-dev,  ws_var: FABRIC_WS_DEV }
-          - { stage: TEST, environment: alsa-test, ws_var: FABRIC_WS_TEST }
-          - { stage: PROD, environment: alsa-prod, ws_var: FABRIC_WS_PROD }   # required reviewers on environment
-    environment: ${{ matrix.environment }}
+    environment: alsa-dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -119,12 +123,65 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
-      - name: Publish Fabric items + wheel
+      - name: Publish Fabric items (fabric-cicd)
         run: |
-          python scripts/deploy_fabric.py --workspace-id "${{ vars[matrix.ws_var] }}" \
-            --environment ${{ matrix.stage }} --items-dir workspace --wheel-dir dist
-      - name: Smoke test pl_daily_load
-        if: matrix.stage == 'TEST'
+          python scripts/deploy_fabric.py --workspace-id "${{ vars.FABRIC_WS_DEV }}" \
+            --environment DEV --items-dir workspace --wheel-dir dist
+
+  run-dev:
+    name: Run in Fabric DEV (seed + pl_daily_load)
+    needs: deploy-dev
+    if: github.event_name == 'push' || inputs.run_pipeline || inputs.seed != 'none'
+    runs-on: ubuntu-latest
+    environment: alsa-dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install azure-identity requests
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Seed Dataverse (${{ inputs.seed }})
+        if: inputs.seed == 'day1' || inputs.seed == 'day2'
         run: |
-          python scripts/run_fabric_job.py --workspace-id "${{ vars[matrix.ws_var] }}" \
-            --item-name pl_daily_load --item-type DataPipeline --timeout-min 60
+          python scripts/run_fabric_job.py --workspace-id "${{ vars.FABRIC_WS_DEV }}" \
+            --item-name nb_05_seed_dataverse --item-type Notebook --param mode=${{ inputs.seed }} --timeout-min 45
+      - name: Run pl_daily_load (bronze -> silver -> gold -> reconcile)
+        if: github.event_name == 'push' || inputs.run_pipeline
+        run: |
+          python scripts/run_fabric_job.py --workspace-id "${{ vars.FABRIC_WS_DEV }}" \
+            --item-name pl_daily_load --item-type DataPipeline --param env=trial --timeout-min 90
+
+  deploy-test:
+    name: Deploy to Fabric TEST (+ smoke)
+    needs: run-dev
+    if: vars.FABRIC_WS_TEST != ''
+    runs-on: ubuntu-latest
+    environment: alsa-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install "fabric-cicd>=0.1.20" azure-identity requests
+      - uses: azure/login@v2
+        with: { client-id: "${{ vars.AZURE_CLIENT_ID }}", tenant-id: "${{ vars.AZURE_TENANT_ID }}", allow-no-subscriptions: true }
+      - run: python scripts/deploy_fabric.py --workspace-id "${{ vars.FABRIC_WS_TEST }}" --environment TEST --items-dir workspace
+      - run: python scripts/run_fabric_job.py --workspace-id "${{ vars.FABRIC_WS_TEST }}" --item-name pl_daily_load --item-type DataPipeline --timeout-min 90
+
+  deploy-prod:
+    name: Deploy to Fabric PROD (approval)
+    needs: deploy-test
+    if: vars.FABRIC_WS_PROD != ''
+    runs-on: ubuntu-latest
+    environment: alsa-prod      # required reviewers configured on the environment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install "fabric-cicd>=0.1.20" azure-identity requests
+      - uses: azure/login@v2
+        with: { client-id: "${{ vars.AZURE_CLIENT_ID }}", tenant-id: "${{ vars.AZURE_TENANT_ID }}", allow-no-subscriptions: true }
+      - run: python scripts/deploy_fabric.py --workspace-id "${{ vars.FABRIC_WS_PROD }}" --environment PROD --items-dir workspace

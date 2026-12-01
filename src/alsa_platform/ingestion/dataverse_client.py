@@ -116,6 +116,26 @@ class DataverseClient:
         log.info("Extracted %s rows (%s deletes) from %s over %s page(s)", len(records), deleted, entity_set, pages)
         return ExtractResult(records=records, delta_link=new_delta, pages=pages, deleted=deleted)
 
+    def write(self, method: str, path: str, body: dict | None = None, ok=(200, 201, 204),
+              extra_headers: dict[str, str] | None = None) -> dict[str, Any]:
+        """POST/PATCH/PUT for seeding and metadata (used by ingestion.dataverse_seed, not by pipelines)."""
+        url = path if path.startswith("http") else f"{self.config.base}/{path.lstrip('/')}"
+        headers = self._headers(track_changes=False) | {"Content-Type": "application/json",
+                                                        "Prefer": "return=representation"} | (extra_headers or {})
+        for attempt in range(1, self.config.max_retries + 1):
+            resp = self._session.request(method, url, json=body, headers=headers, timeout=self.config.timeout_s)
+            if resp.status_code in ok:
+                return resp.json() if resp.content else {}
+            if resp.status_code in RETRYABLE and attempt < self.config.max_retries:
+                self._sleep(float(resp.headers.get("Retry-After", 2 ** attempt)))
+                continue
+            raise DataverseError(f"{method} {url} failed: {resp.status_code} {resp.text[:800]}")
+        raise DataverseError(f"{method} {url} exhausted retries")  # pragma: no cover
+
+    def get_json(self, path: str) -> dict[str, Any]:
+        url = path if path.startswith("http") else f"{self.config.base}/{path.lstrip('/')}"
+        return self._get(url, track_changes=False)
+
     def count(self, entity_set: str) -> int:
         """Source-side record count used for reconciliation (RetrieveTotalRecordCount is cached;
         $count is exact up to 5000, so we page for an exact answer on small/medium tables)."""

@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONFIG_DIR = Path(os.environ.get("ALSA_CONFIG_DIR", REPO_ROOT / "config"))
+CONFIG_DIR = Path(os.environ.get("ALSA_CONFIG_DIR", Path(__file__).resolve().parent / "conf"))
 
 
 def load_yaml(path: str | Path) -> dict[str, Any]:

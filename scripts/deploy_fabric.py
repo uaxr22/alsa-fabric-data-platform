@@ -19,7 +19,7 @@ import os
 import shutil
 import sys
 
-ITEM_TYPES = ["Lakehouse", "Environment", "Notebook", "DataPipeline"]
+DEFAULT_ITEM_TYPES = "Lakehouse,Notebook,DataPipeline"   # add Environment where the wheel is attached (PROD)
 
 
 def stage_wheel(items_dir: str, wheel_dir: str) -> str:
@@ -40,11 +40,14 @@ def main() -> None:
     ap.add_argument("--environment", required=True, choices=["DEV", "TEST", "PROD"])
     ap.add_argument("--items-dir", default="workspace")
     ap.add_argument("--wheel-dir", default="dist")
+    ap.add_argument("--item-types", default=DEFAULT_ITEM_TYPES)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    item_types = [t.strip() for t in args.item_types.split(",") if t.strip()]
 
-    wheel = stage_wheel(args.items_dir, args.wheel_dir)
-    print(f"Staged {wheel} into env_alsa_spark")
+    if "Environment" in item_types:
+        wheel = stage_wheel(args.items_dir, args.wheel_dir)
+        print(f"Staged {wheel} into env_alsa_spark")
     if args.dry_run:
         return
 
@@ -55,12 +58,12 @@ def main() -> None:
         workspace_id=args.workspace_id,
         environment=args.environment,
         repository_directory=args.items_dir,
-        item_type_in_scope=ITEM_TYPES,
+        item_type_in_scope=item_types,
         token_credential=DefaultAzureCredential(),
     )
     publish_all_items(ws)
     unpublish_all_orphan_items(ws)   # keeps the workspace an exact image of main
-    print(f"Published {ITEM_TYPES} to {args.environment} ({args.workspace_id})")
+    print(f"Published {item_types} to {args.environment} ({args.workspace_id})")
 
 
 if __name__ == "__main__":

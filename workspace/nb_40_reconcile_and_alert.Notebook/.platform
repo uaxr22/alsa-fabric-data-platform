@@ -3,7 +3,7 @@
   "metadata": {
     "type": "Notebook",
     "displayName": "nb_40_reconcile_and_alert",
-    "description": "Reconciliation, run log, Teams alerting"
+    "description": "Reconciliation against Dataverse; fails the run on mismatch"
   },
   "config": {
     "version": "2.0",
