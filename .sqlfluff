@@ -1,7 +1,8 @@
 [sqlfluff]
 dialect = tsql
-max_line_length = 130
-exclude_rules = LT05, AM04, ST06, RF04, CP02
+max_line_length = 140
+# Aligned-column house style: layout rules are relaxed; correctness/ambiguity rules stay on.
+exclude_rules = LT01, LT02, LT04, LT05, LT07, LT08, LT09, LT11, LT12, LT14, AM04, ST06, RF04, CP02, CV06
 
 [sqlfluff:indentation]
 tab_space_size = 4

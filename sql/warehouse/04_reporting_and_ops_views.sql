@@ -12,7 +12,7 @@ SELECT  d.financial_year,
         CAST(100.0 * SUM(CASE WHEN f.sla_met = 1 THEN 1 ELSE 0 END)
              / NULLIF(SUM(CASE WHEN f.sla_met IS NOT NULL THEN 1 ELSE 0 END), 0) AS DECIMAL(5,1)) AS sla_met_pct
 FROM    rpt.fact_support_case AS f            -- RLS applies transparently through the view
-JOIN    lh_gold.dbo.dim_date  AS d ON d.date_key = f.created_date_key
+INNER JOIN lh_gold.dbo.dim_date  AS d ON f.created_date_key = d.date_key
 GROUP BY d.financial_year, d.year, d.month, d.month_name, f.unit_region, f.priority;
 GO
 
@@ -23,8 +23,8 @@ SELECT  f.unit_region, u.unit_name, e.category AS equipment_category, f.priority
         SUM(CASE WHEN DATEDIFF(HOUR, f.created_on, SYSUTCDATETIME()) > f.sla_target_hours
                  THEN 1 ELSE 0 END)                              AS open_breaching_sla
 FROM    rpt.fact_support_case        AS f
-JOIN    lh_gold.dbo.dim_unit         AS u ON u.sk = f.unit_sk
-JOIN    lh_gold.dbo.dim_equipment    AS e ON e.equipment_key = f.equipment_key
+INNER JOIN lh_gold.dbo.dim_unit         AS u ON f.unit_sk = u.sk
+INNER JOIN lh_gold.dbo.dim_equipment    AS e ON f.equipment_key = e.equipment_key
 WHERE   f.resolved_on IS NULL AND f.status = 'Active'
 GROUP BY f.unit_region, u.unit_name, e.category, f.priority;
 GO
@@ -48,11 +48,11 @@ GO
 
 CREATE OR ALTER VIEW ops.vw_dq_trend
 AS
-SELECT  CAST(LEFT(evaluated_at, 10) AS DATE) AS eval_date, table_name, rule, severity,
+SELECT  CAST(LEFT(evaluated_at, 10) AS DATE) AS eval_date, table_name, [rule], severity,
         SUM(failed) AS failed_rows, SUM(total) AS evaluated_rows,
         CAST(100.0 * (SUM(total) - SUM(failed)) / NULLIF(SUM(total), 0) AS DECIMAL(6,2)) AS pass_rate_pct
 FROM    lh_ops.dbo.dq_results
-GROUP BY CAST(LEFT(evaluated_at, 10) AS DATE), table_name, rule, severity;
+GROUP BY CAST(LEFT(evaluated_at, 10) AS DATE), table_name, [rule], severity;
 GO
 
 CREATE OR ALTER VIEW ops.vw_reconciliation_failures

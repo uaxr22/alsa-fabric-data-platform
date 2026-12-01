@@ -17,6 +17,17 @@ flowchart LR
 * **Auth:** Azure DevOps service connections use **workload identity federation**, so there are no stored secrets. The deploying service principal is Contributor on its workspace only.
 * **PROD gates:** manual approval by a data platform lead, a change reference (ServiceNow) check, and a deployment window (not Friday afternoon, not during month-end close).
 
+## GitHub Actions mirror
+
+`.github/workflows/ci-cd.yml` runs the same gates on GitHub: lint, item validation, tests, a two-day end-to-end run (the report is published to the job summary) and the wheel build. The `deploy` matrix (DEV → TEST smoke → PROD) switches on when these repository variables are set:
+
+| Variable | Value |
+|---|---|
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` | Entra app with a federated credential for this repo (OIDC, no secret) |
+| `FABRIC_WS_DEV`, `FABRIC_WS_TEST`, `FABRIC_WS_PROD` | Fabric workspace GUIDs |
+
+Set *required reviewers* on the `alsa-prod` GitHub environment to get the PROD approval gate.
+
 ## Testing pyramid
 
 | Level | What | Where |

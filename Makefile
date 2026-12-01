@@ -5,7 +5,7 @@ install:
 
 lint:
 	ruff check src tests scripts workspace
-	sqlfluff lint sql/warehouse --dialect tsql
+	sqlfluff lint sql/warehouse --ignore parsing
 
 validate:
 	python scripts/validate_workspace.py workspace

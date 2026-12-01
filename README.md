@@ -1,5 +1,7 @@
 # ALSA Enterprise Data Platform on Microsoft Fabric
 
+[![ci-cd](https://github.com/uaxr22/alsa-fabric-data-platform/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/uaxr22/alsa-fabric-data-platform/actions/workflows/ci-cd.yml)
+
 > **Fictitious organisation.** The Albion Logistics & Support Agency (ALSA), its systems, people and data are
 > invented for this reference implementation. Every record is generated synthetically. Nothing here relates to any real
 > government body or classified system.
@@ -94,7 +96,7 @@ More detail: [docs/01-architecture.md](docs/01-architecture.md).
 | CDC | `ingestion/cdc.py`: Web API deltas, Synapse Link/Link to Fabric `IsDelete`, SQL CDC `__$operation`, out-of-order safe |
 | Data quality, validation and reconciliation | `quality/engine.py` + `config/dq/silver_rules.yml`, `quality/reconciliation.py`, warehouse self-reconciling refresh proc |
 | Monitor, troubleshoot, optimise | `common/audit.py` run log, `sql/warehouse/04,05`, V-Order/OPTIMIZE, [docs/07-runbook.md](docs/07-runbook.md) |
-| CI/CD, automated testing, DataOps | `azure-pipelines/` (PR gate → DEV → TEST smoke → PROD approval), `fabric-cicd`, 32 pytest tests, pre-commit |
+| CI/CD, automated testing, DataOps | `.github/workflows/ci-cd.yml` (runs on every push), `azure-pipelines/` (PR gate → DEV → TEST smoke → PROD approval), `fabric-cicd`, 32 pytest tests, pre-commit |
 | Documentation, metadata, lineage | `docs/`, ADRs, OpenLineage events (`lineage/lineage.py`), Purview notes |
 | Security and governance controls | `sql/warehouse/03_security.sql`, Key Vault + workspace identity, [docs/06](docs/06-security-and-governance.md) |
 

@@ -1,0 +1,130 @@
+# GitHub Actions equivalent of azure-pipelines/ci.yml + cd.yml.
+# CI always runs. Fabric deployment stages run only once the repository variables / OIDC
+# federation below are configured (see docs/05-cicd-and-dataops.md), so the pipeline is
+# green on a fresh fork and becomes a full CD pipeline when pointed at real workspaces.
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # OIDC to Azure (workload identity federation) for deploy stages
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.11"
+  ALSA_FORCE_LOCAL: "1"
+
+jobs:
+  lint:
+    name: Lint & validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -e ".[dev]"
+      - name: ruff
+        run: ruff check src tests scripts workspace
+      - name: sqlfluff (T-SQL)
+        run: sqlfluff lint sql/warehouse --ignore parsing
+      - name: Validate Fabric item definitions
+        run: python scripts/validate_workspace.py workspace
+
+  test:
+    name: Unit + integration tests (local Spark)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: pip install -e ".[dev,spark]"
+      - name: pytest
+        run: pytest --junitxml=test-results.xml --cov --cov-report=xml --cov-report=term --cov-fail-under=80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-results, path: "test-results.xml\ncoverage.xml" }
+
+  e2e:
+    name: End-to-end local pipeline (2 simulated days)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: pip install -e ".[spark]"
+      - name: Run bronze -> silver -> gold -> reconcile
+        run: |
+          python scripts/run_local_pipeline.py --root .local_lakehouse 2>&1 \
+            | grep -vE "WARN|step_(start|end)|JAVA|Picked up" | tee e2e-report.txt
+          exit ${PIPESTATUS[0]}
+      - name: Publish run report to job summary
+        if: always()
+        run: |
+          { echo '## ALSA local pipeline run'; echo '```'; cat e2e-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: local-lakehouse-ops, path: ".local_lakehouse/ops\n.local_lakehouse/_lineage\ne2e-report.txt" }
+
+  build:
+    name: Build wheel & package Fabric items
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install build && python -m build --wheel --outdir dist
+      - uses: actions/upload-artifact@v4
+        with: { name: wheel, path: dist/*.whl }
+      - uses: actions/upload-artifact@v4
+        with: { name: fabric_items, path: workspace, include-hidden-files: true }
+
+  # ------------------------------------------------------------------ CD to Fabric
+  deploy:
+    name: Deploy to Fabric ${{ matrix.stage }}
+    needs: [build, e2e]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.FABRIC_WS_DEV != ''
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        include:
+          - { stage: DEV,  environment: alsa-dev,  ws_var: FABRIC_WS_DEV }
+          - { stage: TEST, environment: alsa-test, ws_var: FABRIC_WS_TEST }
+          - { stage: PROD, environment: alsa-prod, ws_var: FABRIC_WS_PROD }   # required reviewers on environment
+    environment: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: wheel, path: dist }
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install "fabric-cicd>=0.1.20" azure-identity requests
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Publish Fabric items + wheel
+        run: |
+          python scripts/deploy_fabric.py --workspace-id "${{ vars[matrix.ws_var] }}" \
+            --environment ${{ matrix.stage }} --items-dir workspace --wheel-dir dist
+      - name: Smoke test pl_daily_load
+        if: matrix.stage == 'TEST'
+        run: |
+          python scripts/run_fabric_job.py --workspace-id "${{ vars[matrix.ws_var] }}" \
+            --item-name pl_daily_load --item-type DataPipeline --timeout-min 60

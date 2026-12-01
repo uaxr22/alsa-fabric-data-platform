@@ -18,7 +18,7 @@ BEGIN
                 f.priority, f.case_type, f.status, f.created_on, f.resolved_on,
                 f.sla_target_hours, f.resolution_hours, f.sla_met, f.cost_gbp, f.case_count
         FROM    lh_gold.dbo.fact_support_case AS f
-        LEFT JOIN lh_gold.dbo.dim_unit       AS u ON u.sk = f.unit_sk;
+        LEFT JOIN lh_gold.dbo.dim_unit       AS u ON f.unit_sk = u.sk;
 
         DECLARE @src BIGINT = (SELECT COUNT_BIG(*) FROM lh_gold.dbo.fact_support_case);
         DECLARE @tgt BIGINT = (SELECT COUNT_BIG(*) FROM rpt.fact_support_case);

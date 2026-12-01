@@ -1,0 +1,2 @@
+# Ad-hoc diagnostic snippets (runbook), not deployed objects
+sql/warehouse/05_troubleshooting_queries.sql
